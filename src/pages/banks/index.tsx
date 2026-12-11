@@ -6,7 +6,7 @@ import { parseMarkdown } from '../../core/parser'
 import { chunkMarkdownNote } from '../../core/noteChunker'
 import { WRONG_BANK_ID } from '../../core/draw'
 import { storage, type HomeTipsConfig } from '../../services/storage'
-import { SAMPLE_BANK_MD, SAMPLE_NOTE_MD } from '../../services/sampleBank'
+import { BUILTIN_PACKS, type BuiltinPack } from '../../services/sampleBank'
 
 const DAILY_QUOTES = [
   '积跬步，以至千里；刷百题，以破难关。',
@@ -63,19 +63,19 @@ export default function BanksPage() {
     reload()
   })
 
-  const handleImportSample = () => {
-    const parsedBank = parseMarkdown(SAMPLE_BANK_MD, '计算机网络示例.md')
+  const handleImportPack = (pack: BuiltinPack) => {
+    const parsedBank = parseMarkdown(pack.getBankMd(), pack.bankFileName)
     const bankRes = storage.importBank({
       title: parsedBank.title,
       tags: parsedBank.tags,
       questions: parsedBank.questions,
     })
-    const parsedNote = chunkMarkdownNote(SAMPLE_NOTE_MD, '计算机网络核心笔记.md')
+    const parsedNote = chunkMarkdownNote(pack.noteMd, pack.noteFileName)
     const noteRes = storage.importNote(parsedNote)
     reload()
     Taro.showToast({
-      title: `已导入 ${bankRes.added} 题 + ${noteRes.chunkCount} 段笔记`,
-      icon: 'success',
+      title: `已导入「${pack.shortTitle}」${bankRes.added} 题 + ${noteRes.chunkCount} 段笔记`,
+      icon: 'none',
     })
   }
 
@@ -219,24 +219,42 @@ export default function BanksPage() {
       </View>
 
       {rows.length === 0 ? (
-        <View className='card empty'>
-          <View style={{ fontWeight: 600, color: '#111111', marginBottom: '6px' }}>
-            还没有题库
-          </View>
-          <View className='muted' style={{ marginBottom: '16px' }}>
-            把 Word（.docx）或文本发给微信「文件传输助手」，点上方「+ 导入题库文档」即可开始；也可先导入示例体验
-          </View>
-          <View className='row gap-12' style={{ justifyContent: 'center' }}>
-            <View className='btn btn-primary btn-sm' onClick={handleImportSample}>
-              导入示例题库+笔记
+        <View className='card'>
+          <View style={{ marginBottom: '10px' }}>
+            <Text className='title'>挑选内置精选题库直接开刷</Text>
+            <View className='muted' style={{ marginTop: '2px' }}>
+              免费内置三大高频考试题库（均含配套速记笔记），也可点上方导入自己的 Word / 文本
             </View>
+          </View>
+          {BUILTIN_PACKS.map((pack) => (
             <View
-              className='btn btn-soft btn-sm'
-              onClick={() => Taro.navigateTo({ url: '/pages/import/index?kind=bank' })}
+              key={pack.id}
+              style={{
+                padding: '11px 12px',
+                borderRadius: '12px',
+                background: '#fafaf9',
+                border: '1px solid #e4e4e7',
+                marginBottom: '8px',
+              }}
             >
-              导入自己的文档
+              <View className='row between' style={{ marginBottom: '4px' }}>
+                <View className='row gap-8'>
+                  <Text className='subtitle'>{pack.shortTitle}</Text>
+                  <Text className='tag'>{pack.questionCount} 题</Text>
+                </View>
+                <View
+                  className='btn btn-primary btn-sm'
+                  style={{ padding: '5px 12px' }}
+                  onClick={() => handleImportPack(pack)}
+                >
+                  一键导入
+                </View>
+              </View>
+              <View className='muted' style={{ fontSize: '12px' }}>
+                {pack.desc}
+              </View>
             </View>
-          </View>
+          ))}
         </View>
       ) : (
         rows.map(({ bank, total, attempts, lastScore }) => {

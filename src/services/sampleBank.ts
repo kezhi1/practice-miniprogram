@@ -1,63 +1,55 @@
-export const SAMPLE_BANK_MD = `---
-title: 计算机网络示例
-tags: [网络, 示例]
----
+import { getCet4BankMd, CET4_NOTE_MD } from './builtin/cet4'
+import { getCet6BankMd, CET6_NOTE_MD } from './builtin/cet6'
+import { NCRE2_BANK_MD, NCRE2_NOTE_MD } from './builtin/ncre2'
 
-## 1. TCP 三次握手中，第三次握手的作用是？
+export interface BuiltinPack {
+  id: string
+  title: string
+  shortTitle: string
+  desc: string
+  questionCount: number
+  tags: string[]
+  bankFileName: string
+  noteFileName: string
+  getBankMd: () => string
+  noteMd: string
+}
 
-- A. 确认双方序列号
-- B. 建立物理连接
-- C. 防止已失效的连接请求突然传到服务端
-- D. 协商最大报文段长度
-
-> 答案：C
-> 解析：第三次握手确认客户端收到了服务端的 SYN+ACK，避免历史滞留的 SYN 导致服务端白白分配资源。
-> 难度：2
-
-## 2. 下列哪些协议属于应用层协议？
-
-- A. HTTP
-- B. TCP
-- C. DNS
-- D. IP
-
-> 答案：A,C
-> 类型：多选
-> 解析：HTTP 与 DNS 位于应用层，TCP 位于传输层，IP 位于网络层。
-
-## 3. 交换机工作在 OSI 模型的网络层。
-
-- A. 正确
-- B. 错误
-
-> 答案：错
-> 类型：判断
-> 解析：普通二层交换机工作在数据链路层，路由器工作在网络层。
-`
-
-export const SAMPLE_NOTE_MD = `---
-title: 计算机网络核心笔记
-tags: [网络, 笔记]
----
-
-# 计算机网络核心笔记
-
-## 传输层
-
-### TCP 三次握手
-TCP 建立连接采用三次握手：
-1. 客户端发送 SYN，请求建立连接；
-2. 服务端回复 SYN+ACK，确认收到并同意连接；
-3. 客户端发送 ACK，**防止已失效的连接请求报文突然传到服务端**，避免服务端白白分配资源。
-
-### 应用层与传输层协议区分
-- **应用层**：HTTP、HTTPS、DNS、SMTP、FTP
-- **传输层**：TCP（面向连接、可靠）、UDP（无连接、低开销）
-- **网络层**：IP、ICMP、ARP
-
-## 数据链路层与网络层设备
-
-### 交换机与路由器
-- **二层交换机**：工作在**数据链路层**，依据 MAC 地址表转发数据帧，隔离冲突域。
-- **路由器**：工作在**网络层**，依据 IP 路由表转发分组，隔离广播域。
-`
+export const BUILTIN_PACKS: BuiltinPack[] = [
+  {
+    id: 'cet4',
+    title: '英语四级核心词汇辨析（500题）',
+    shortTitle: '英语四级 CET-4',
+    desc: '120 道语境辨析 + 380 道高频词义速刷，附系统备考精讲笔记',
+    questionCount: 500,
+    tags: ['英语四级', '词义辨析', '含精讲笔记'],
+    bankFileName: '英语四级核心词汇辨析.md',
+    noteFileName: '英语四级系统备考全笔记.md',
+    getBankMd: getCet4BankMd,
+    noteMd: CET4_NOTE_MD,
+  },
+  {
+    id: 'cet6',
+    title: '英语六级进阶词汇辨析（800题）',
+    shortTitle: '英语六级 CET-6',
+    desc: '120 道语境形近词辨析 + 680 道进阶词义速刷，附进阶提分全笔记',
+    questionCount: 800,
+    tags: ['英语六级', '形近词辨析', '含精讲笔记'],
+    bankFileName: '英语六级进阶词汇辨析.md',
+    noteFileName: '英语六级进阶提分全笔记.md',
+    getBankMd: getCet6BankMd,
+    noteMd: CET6_NOTE_MD,
+  },
+  {
+    id: 'ncre2',
+    title: '计算机二级公共基础（80题）',
+    shortTitle: '计算机二级',
+    desc: '涵盖数据结构、算法、软件工程、数据库与系统综合高频考点及精讲笔记',
+    questionCount: 80,
+    tags: ['计算机二级', '公共基础', '含精讲笔记'],
+    bankFileName: '计算机二级公共基础.md',
+    noteFileName: '计算机二级公共基础系统精讲笔记.md',
+    getBankMd: () => NCRE2_BANK_MD,
+    noteMd: NCRE2_NOTE_MD,
+  },
+]

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
-import { View, Text } from '@tarojs/components'
+import { View, Text, Input } from '@tarojs/components'
 import type { Bank, Question } from '../../core/types'
 import { DRAW_MODE_LABEL, type DrawMode } from '../../core/draw'
 import { bankToMarkdown } from '../../core/exportMd'
@@ -16,7 +16,10 @@ export default function BankDetailPage() {
   const [bank, setBank] = useState<Bank | undefined>()
   const [questions, setQuestions] = useState<Question[]>([])
   const [drawMode, setDrawMode] = useState<DrawMode>(() => storage.loadDrawMode())
+  const [quizLimit, setQuizLimit] = useState<number>(() => storage.loadQuizLimit())
+  const [customLimitText, setCustomLimitText] = useState('')
   const [memorizeMode, setMemorizeMode] = useState(false)
+  const [memorizePage, setMemorizePage] = useState(0)
   const [showAnswers, setShowAnswers] = useState(true)
   const [noteHitsMap, setNoteHitsMap] = useState<Record<string, SearchHit[] | undefined>>({})
 
@@ -62,10 +65,20 @@ export default function BankDetailPage() {
     Taro.navigateBack()
   }
 
+  const handleLimit = (n: number) => {
+    setQuizLimit(n)
+    setCustomLimitText('')
+    storage.saveQuizLimit(n)
+  }
+
+  const effectiveLimit =
+    questions.length === 0 ? 0 : Math.max(1, Math.min(quizLimit, questions.length))
+
   const startQuiz = (limit: number) => {
     if (questions.length === 0) return
+    const finalLimit = Math.max(1, Math.min(limit, questions.length))
     Taro.navigateTo({
-      url: `/pages/quiz/index?source=${bank.id}&limit=${limit}&mode=${drawMode}`,
+      url: `/pages/quiz/index?source=${bank.id}&limit=${finalLimit}&mode=${drawMode}`,
     })
   }
 
@@ -82,13 +95,26 @@ export default function BankDetailPage() {
   }
 
   if (memorizeMode) {
+    const pageSize = 30
+    const totalPages = Math.max(1, Math.ceil(questions.length / pageSize))
+    const safePage = Math.min(memorizePage, totalPages - 1)
+    const startIdx = safePage * pageSize
+    const pageQuestions = questions.slice(startIdx, startIdx + pageSize)
+
+    const goPage = (next: number) => {
+      setMemorizePage(next)
+      Taro.pageScrollTo({ scrollTop: 0, duration: 150 })
+    }
+
     return (
       <View className='page'>
         <View className='card' style={{ padding: '12px 14px' }}>
           <View className='row between'>
             <View>
               <Text className='title'>背题模式</Text>
-              <View className='muted'>{bank.title} · 共 {questions.length} 题</View>
+              <View className='muted'>
+                {bank.title} · 第 {startIdx + 1}-{startIdx + pageQuestions.length} / {questions.length} 题
+              </View>
             </View>
             <View className='row gap-8'>
               <View
@@ -107,13 +133,14 @@ export default function BankDetailPage() {
           </View>
         </View>
 
-        {questions.map((q, idx) => {
+        {pageQuestions.map((q, idx) => {
+          const globalIdx = startIdx + idx
           const showNotes = noteHitsMap[q.id] !== undefined
           return (
             <View key={q.id} className='card' style={{ padding: '14px' }}>
               <View style={{ marginBottom: '8px' }}>
                 <Text className='tag' style={{ marginRight: '6px' }}>
-                  {idx + 1}
+                  {globalIdx + 1}
                 </Text>
                 <InlineText text={q.stem} />
               </View>
@@ -174,6 +201,28 @@ export default function BankDetailPage() {
             </View>
           )
         })}
+
+        {totalPages > 1 && (
+          <View className='card' style={{ padding: '12px 14px' }}>
+            <View className='row between'>
+              <View
+                className={`btn btn-sm ${safePage > 0 ? 'btn-soft' : 'btn-secondary'}`}
+                onClick={() => safePage > 0 && goPage(safePage - 1)}
+              >
+                上一页
+              </View>
+              <Text className='muted'>
+                第 {safePage + 1} / {totalPages} 页
+              </Text>
+              <View
+                className={`btn btn-sm ${safePage < totalPages - 1 ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => safePage < totalPages - 1 && goPage(safePage + 1)}
+              >
+                下一页
+              </View>
+            </View>
+          </View>
+        )}
       </View>
     )
   }
@@ -206,24 +255,70 @@ export default function BankDetailPage() {
           ))}
         </View>
 
-        <View className='row gap-8' style={{ marginBottom: '10px' }}>
-          <View className='btn btn-primary' style={{ flex: 1 }} onClick={() => startQuiz(50)}>
-            抽 {Math.min(50, questions.length)} 题开刷
+        <Text className='muted' style={{ display: 'block', marginBottom: '8px' }}>
+          本次题量
+        </Text>
+        <View className='row gap-8' style={{ flexWrap: 'wrap', marginBottom: '10px' }}>
+          {[10, 20, 30, 50].map((n) => {
+            const active = customLimitText === '' && quizLimit === n
+            return (
+              <View
+                key={n}
+                className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ flex: 1, minWidth: '54px' }}
+                onClick={() => handleLimit(n)}
+              >
+                {n} 题
+              </View>
+            )
+          })}
+          <View
+            className={`btn btn-sm ${customLimitText === '' && quizLimit >= questions.length && questions.length > 0 ? 'btn-primary' : 'btn-secondary'}`}
+            style={{ flex: 1, minWidth: '54px' }}
+            onClick={() => handleLimit(Math.max(1, questions.length))}
+          >
+            全部
           </View>
-          {questions.length > 50 && (
-            <View
-              className='btn btn-secondary'
-              onClick={() => startQuiz(questions.length)}
-            >
-              全库刷
-            </View>
-          )}
+        </View>
+        <View className='row gap-8' style={{ marginBottom: '16px' }}>
+          <Input
+            type='number'
+            value={customLimitText}
+            placeholder={`自定义题数（1 ~ ${Math.max(1, questions.length)}）`}
+            onInput={(e) => {
+              const val = e.detail.value.replace(/\D/g, '')
+              setCustomLimitText(val)
+              const parsed = Number(val)
+              if (parsed >= 1) {
+                setQuizLimit(parsed)
+                storage.saveQuizLimit(parsed)
+              }
+            }}
+            style={{
+              flex: 1,
+              border: '1px solid #e4e4e7',
+              borderRadius: '10px',
+              padding: '7px 12px',
+              fontSize: '14px',
+              background: '#fafaf9',
+            }}
+          />
+        </View>
+
+        <View className='row gap-8' style={{ marginBottom: '10px' }}>
+          <View
+            className='btn btn-primary btn-block'
+            onClick={() => startQuiz(effectiveLimit)}
+          >
+            开始刷题（共 {effectiveLimit} 题）
+          </View>
         </View>
 
         <View
           className='btn btn-soft btn-block'
           onClick={() => {
             if (questions.length === 0) return
+            setMemorizePage(0)
             setMemorizeMode(true)
           }}
         >

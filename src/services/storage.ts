@@ -16,6 +16,7 @@ const DATA_FILE = `${Taro.env.USER_DATA_PATH}/practice_db_v1.json`
 const DRAW_MODE_KEY = 'practice.drawMode'
 const FONT_SCALE_KEY = 'practice.fontScale'
 const HOME_TIPS_KEY = 'practice.homeTips'
+const QUIZ_LIMIT_KEY = 'practice.quizLimit'
 
 export type FontScale = 'sm' | 'md' | 'lg'
 
@@ -82,6 +83,15 @@ export const storage = {
   },
   saveDrawMode(mode: DrawMode): void {
     Taro.setStorageSync(DRAW_MODE_KEY, mode)
+  },
+  loadQuizLimit(): number {
+    const v = Number(Taro.getStorageSync(QUIZ_LIMIT_KEY))
+    return Number.isFinite(v) && v >= 1 ? Math.floor(v) : 20
+  },
+  saveQuizLimit(limit: number): void {
+    if (Number.isFinite(limit) && limit >= 1) {
+      Taro.setStorageSync(QUIZ_LIMIT_KEY, Math.floor(limit))
+    }
   },
   loadFontScale(): FontScale {
     const v = Taro.getStorageSync(FONT_SCALE_KEY)

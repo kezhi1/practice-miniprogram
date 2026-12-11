@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import Taro, { useLoad } from '@tarojs/taro'
+import Taro, { useDidShow, useLoad } from '@tarojs/taro'
 import { View, Text, Textarea, Input } from '@tarojs/components'
 import { parseMarkdown } from '../../core/parser'
 import { chunkMarkdownNote } from '../../core/noteChunker'
 import { AI_IMPORT_PROMPT } from '../../core/importPrompt'
 import { buildDocxConvertPrompt, NOTE_IMPORT_PROMPT } from '../../core/ragPrompt'
 import { storage } from '../../services/storage'
+import { BUILTIN_PACKS, type BuiltinPack } from '../../services/sampleBank'
 import { pickDocxFromWeChat, pickMarkdownFromWeChat } from '../../services/fileIO'
 
 type ImportKind = 'bank' | 'note'
@@ -17,12 +18,66 @@ export default function ImportPage() {
   const [customTitle, setCustomTitle] = useState('')
   const [docxStatus, setDocxStatus] = useState('')
   const [showGuide, setShowGuide] = useState(false)
+  const [importedBankTitles, setImportedBankTitles] = useState<string[]>([])
+  const [importedNoteTitles, setImportedNoteTitles] = useState<string[]>([])
+
+  const refreshImported = () => {
+    setImportedBankTitles(storage.listBanks().map((b) => b.title))
+    setImportedNoteTitles(storage.listNotes().map((n) => n.title))
+  }
 
   useLoad((params) => {
     if (params?.kind === 'note' || params?.kind === 'bank') {
       setKind(params.kind)
     }
+    refreshImported()
   })
+
+  useDidShow(() => {
+    refreshImported()
+  })
+
+  const handleImportBuiltin = (pack: BuiltinPack) => {
+    if (kind === 'note') {
+      const parsed = chunkMarkdownNote(pack.noteMd, pack.noteFileName)
+      const existsNote = storage.listNotes().some((n) => n.title === parsed.title)
+      if (existsNote) {
+        Taro.showToast({ title: `「${pack.shortTitle}」笔记已在库中`, icon: 'none' })
+        return
+      }
+      const res = storage.importNote(parsed)
+      refreshImported()
+      Taro.showToast({
+        title: `已导入「${pack.shortTitle}」笔记（${res.chunkCount} 片段）`,
+        icon: 'none',
+      })
+      return
+    }
+
+    const existingBank = storage.listBanks().find((b) => b.title === pack.title)
+    if (existingBank) {
+      Taro.showToast({ title: `「${pack.shortTitle}」已在题库中`, icon: 'none' })
+      return
+    }
+
+    const parsedBank = parseMarkdown(pack.getBankMd(), pack.bankFileName)
+    const bankRes = storage.importBank({
+      title: parsedBank.title,
+      tags: parsedBank.tags,
+      questions: parsedBank.questions,
+    })
+    const parsedNote = chunkMarkdownNote(pack.noteMd, pack.noteFileName)
+    const existsNote = storage.listNotes().some((n) => n.title === parsedNote.title)
+    const noteRes = existsNote ? { chunkCount: 0 } : storage.importNote(parsedNote)
+    refreshImported()
+    Taro.showToast({
+      title:
+        noteRes.chunkCount > 0
+          ? `已导入 ${bankRes.added} 题 + ${noteRes.chunkCount} 段笔记`
+          : `已导入 ${bankRes.added} 题`,
+      icon: 'success',
+    })
+  }
 
   const parsedBank = useMemo(() => {
     if (kind !== 'bank' || !raw.trim()) return null
@@ -129,6 +184,55 @@ export default function ImportPage() {
             导入为笔记
           </View>
         </View>
+      </View>
+
+      <View className='card'>
+        <View className='row between' style={{ marginBottom: '4px' }}>
+          <Text className='title'>
+            {kind === 'bank' ? '内置精选免费题库' : '内置精选学习笔记'}
+          </Text>
+          <Text className='muted'>按需点选导入</Text>
+        </View>
+        <View className='muted' style={{ marginBottom: '12px' }}>
+          {kind === 'bank'
+            ? '无需准备文件，点选即可直接导入题库与配套本地笔记'
+            : '点选即可直接导入配套考点速记笔记，刷题时离线秒查'}
+        </View>
+        {BUILTIN_PACKS.map((pack) => {
+          const isImported =
+            kind === 'bank'
+              ? importedBankTitles.includes(pack.title)
+              : importedNoteTitles.some((t) => pack.noteMd.includes(`title: ${t}`))
+          return (
+            <View
+              key={pack.id}
+              style={{
+                padding: '11px 12px',
+                borderRadius: '12px',
+                background: '#fafaf9',
+                border: '1px solid #e4e4e7',
+                marginBottom: '8px',
+              }}
+            >
+              <View className='row between' style={{ marginBottom: '4px' }}>
+                <View className='row gap-8'>
+                  <Text className='subtitle'>{pack.shortTitle}</Text>
+                  <Text className='tag'>{pack.questionCount} 题</Text>
+                </View>
+                <View
+                  className={`btn btn-sm ${isImported ? 'btn-secondary' : 'btn-primary'}`}
+                  style={{ padding: '5px 12px' }}
+                  onClick={() => handleImportBuiltin(pack)}
+                >
+                  {isImported ? '已导入' : kind === 'bank' ? '导入' : '导入笔记'}
+                </View>
+              </View>
+              <View className='muted' style={{ fontSize: '12px' }}>
+                {pack.desc}
+              </View>
+            </View>
+          )
+        })}
       </View>
 
       <View className='card' style={{ background: '#fafaf9', borderColor: '#d4d4d8' }}>
